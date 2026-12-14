@@ -265,7 +265,7 @@ export class FlightScene {
     this.scene.add(teeRing);
 
     this.ball = new THREE.Mesh(
-      new THREE.SphereGeometry(1.6, 48, 32),
+      new THREE.SphereGeometry(1.15, 48, 32),
       new THREE.MeshStandardMaterial({
         map: createBallTexture(),
         roughness: 0.36,
@@ -274,11 +274,11 @@ export class FlightScene {
         emissiveIntensity: 0.25,
       }),
     );
-    this.ball.position.set(0, 1.6, 0);
+    this.ball.position.set(0, 0, 0);
     this.scene.add(this.ball);
 
     this.shadow = new THREE.Mesh(
-      new THREE.CircleGeometry(2.6, 32),
+      new THREE.CircleGeometry(1.9, 32),
       new THREE.MeshBasicMaterial({
         color: 0x000000,
         transparent: true,
@@ -777,7 +777,7 @@ export class FlightScene {
 
   private updateBall(dt: number) {
     const sample = this.sampleAt(this.time);
-    const position = toWorld(sample.pos, 1.6);
+    const position = toWorld(sample.pos);
     this.ball.position.copy(position);
 
     const apex = Math.max(this.shot?.apex ?? 30, 1);
