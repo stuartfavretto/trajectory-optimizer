@@ -3,6 +3,8 @@
 A golf-ball flight laboratory: a physically grounded flight model, 3D trajectory
 playback, and carry/roll analysis in the browser.
 
+**Live demo:** https://stuartfavretto.github.io/trajectory-optimizer/
+
 ![OptiTraj](public/favicon.svg)
 
 ## What it does
@@ -13,8 +15,8 @@ playback, and carry/roll analysis in the browser.
 - Integrates the flight with fourth-order Runge–Kutta at a 1 ms step, detects
   ground contact by bisection, then resolves bounce and roll.
 - Renders the full trajectory in a Three.js scene with broadcast, side, and
-  top-down cameras, scrubbing, playback speed, and an optional dashed optimal
-  flight overlay.
+  top-down cameras, scrubbing, playback speed, and a 3D optimal flight bounds
+  overlay.
 - Analyses club delivery (club speed, attack angle, dynamic loft, club loft)
   with a TrackMan-style Ball Flight Optimizer panel.
 - Summarises carry, total, apex, flight time, and descent angle in a single
