@@ -4,7 +4,12 @@ import { CLUB_PRESETS, createDefaultInput } from '../src/physics/presets';
 import { simulate } from '../src/physics/simulate';
 import type { ShotInput } from '../src/physics/types';
 import { MPH_TO_MS } from '../src/physics/units';
-import { buildGauge, formatGaugeValue, METRIC_SPECS } from '../src/ui/gauge';
+import {
+  BAND_WIDTH_PERCENT,
+  buildTrack,
+  formatTrackValue,
+  METRIC_SPECS,
+} from '../src/ui/track';
 
 const presetInput = (id: string): ShotInput => {
   const preset = CLUB_PRESETS.find((entry) => entry.id === id);
@@ -23,32 +28,36 @@ const presetInput = (id: string): ShotInput => {
   };
 };
 
-describe('optimizer gauge axis ticks', () => {
-  it('generates clean, monotonic y-axis ticks for all metrics in imperial and metric', () => {
+describe('optimizer comparison tracks', () => {
+  it('positions the marker and optimal band inside the rail for every metric and unit system', () => {
     const input = presetInput('driver');
     const result = simulate(input);
-    const optimizer = optimizeShot(input, result, 'carry');
 
     for (const units of ['imperial', 'metric'] as const) {
-      for (const metric of optimizer.metrics) {
-        const spec = METRIC_SPECS[metric.id];
-        const view = buildGauge(metric, spec, units);
+      for (const mode of ['carry', 'total', 'balanced'] as const) {
+        const optimizer = optimizeShot(input, result, mode);
+        for (const metric of optimizer.metrics) {
+          const spec = METRIC_SPECS[metric.id];
+          const view = buildTrack(metric, spec, units);
 
-        expect(view.ticks.length).toBeGreaterThanOrEqual(3);
-        expect(view.ticks.length).toBeLessThanOrEqual(7);
-        expect(view.bandHeight).toBeGreaterThan(10);
-        expect(view.bandBottom).toBeGreaterThanOrEqual(0);
-        expect(view.bandBottom + view.bandHeight).toBeLessThanOrEqual(100);
-
-        for (let i = 1; i < view.ticks.length; i++) {
-          expect(view.ticks[i].value).toBeGreaterThan(view.ticks[i - 1].value);
-          expect(view.ticks[i].percent).toBeGreaterThan(view.ticks[i - 1].percent);
-        }
-
-        for (const tick of view.ticks) {
-          expect(tick.percent).toBeGreaterThan(0);
-          expect(tick.percent).toBeLessThan(100);
-          expect(tick.label).not.toBe('-0');
+          expect(view.marker).toBeGreaterThanOrEqual(4);
+          expect(view.marker).toBeLessThanOrEqual(96);
+          expect(view.bandStart).toBeGreaterThanOrEqual(4);
+          expect(view.bandEnd).toBeLessThanOrEqual(96);
+          expect(view.bandEnd - view.bandStart).toBeCloseTo(BAND_WIDTH_PERCENT, 6);
+          expect(view.axisMin).toBeLessThan(view.low);
+          expect(view.axisMax).toBeGreaterThan(view.high);
+          expect(Number.isFinite(view.current)).toBe(true);
+          expect(Number.isFinite(view.low)).toBe(true);
+          expect(Number.isFinite(view.high)).toBe(true);
+          expect(view.ticks).toHaveLength(5);
+          expect(view.ticks[0]).toBeCloseTo(view.axisMin, 6);
+          expect(view.ticks[4]).toBeCloseTo(view.axisMax, 6);
+          for (let index = 1; index < view.ticks.length; index++) {
+            expect(view.ticks[index]).toBeGreaterThan(view.ticks[index - 1]);
+          }
+          const labels = view.ticks.map((tick) => formatTrackValue(tick, spec));
+          expect(new Set(labels).size).toBe(labels.length);
         }
       }
     }
@@ -72,10 +81,11 @@ describe('optimizer gauge axis ticks', () => {
     const spinMetric = optimizer.metrics.find((entry) => entry.id === 'spinRate');
     if (!spinMetric) throw new Error('missing spinRate metric');
 
-    const view = buildGauge(spinMetric, METRIC_SPECS.spinRate, 'imperial');
-    expect(view.bandHeight).toBeGreaterThanOrEqual(15);
-    expect(view.currentPos).toBeGreaterThanOrEqual(90);
-    expect(view.currentPos).toBeLessThanOrEqual(96);
-    expect(formatGaugeValue(view.current, METRIC_SPECS.spinRate)).toBe('12103');
+    const view = buildTrack(spinMetric, METRIC_SPECS.spinRate, 'imperial');
+    expect(view.bandEnd - view.bandStart).toBeCloseTo(BAND_WIDTH_PERCENT, 6);
+    expect(view.bandStart).toBeGreaterThanOrEqual(4);
+    expect(view.bandEnd).toBeLessThanOrEqual(96);
+    expect(view.marker).toBe(96);
+    expect(formatTrackValue(view.current, METRIC_SPECS.spinRate)).toBe('12,103');
   });
 });

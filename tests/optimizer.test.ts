@@ -91,8 +91,25 @@ describe('ball flight optimizer', () => {
       `driver carry-opt: ${(carry.currentCarry * M_TO_YD).toFixed(1)} -> ${(carry.optimalCarry * M_TO_YD).toFixed(1)} carry, ${(carry.optimalTotal * M_TO_YD).toFixed(1)} total; total-opt: ${(total.optimalCarry * M_TO_YD).toFixed(1)} carry, ${(total.optimalTotal * M_TO_YD).toFixed(1)} total`,
     );
 
-    expect(total.optimalTotal).toBeGreaterThanOrEqual(carry.optimalTotal - 0.2 * YD_TO_M);
-    expect(total.optimalCarry).toBeLessThanOrEqual(carry.optimalCarry + 0.2 * YD_TO_M);
+    const balanced = optimizeShot(input, result, 'balanced');
+    const launchOf = (optimizer: ReturnType<typeof optimizeShot>) =>
+      metric(optimizer, 'launchAngle').optimal;
+    const spinOf = (optimizer: ReturnType<typeof optimizeShot>) =>
+      metric(optimizer, 'spinRate').optimal;
+
+    // Carry maximises carry, total gives up carry for roll-out, and the
+    // balanced mode sits between the two rather than matching either optimum.
+    expect(carry.optimalCarry).toBeGreaterThan(total.optimalCarry + 0.5 * YD_TO_M);
+    expect(total.optimalTotal).toBeGreaterThan(carry.optimalTotal + 0.5 * YD_TO_M);
+    expect(total.optimalCarry).toBeLessThan(balanced.optimalCarry);
+    expect(balanced.optimalCarry).toBeLessThan(carry.optimalCarry);
+    expect(total.optimalTotal).toBeGreaterThan(balanced.optimalTotal);
+    expect(balanced.optimalTotal).toBeGreaterThan(carry.optimalTotal);
+
+    expect(launchOf(carry)).toBeGreaterThan(launchOf(balanced));
+    expect(launchOf(balanced)).toBeGreaterThan(launchOf(total));
+    expect(spinOf(carry)).toBeGreaterThan(spinOf(balanced));
+    expect(spinOf(balanced)).toBeGreaterThan(spinOf(total));
   });
 
   it('orders high, mid and low trajectories by peak height', () => {

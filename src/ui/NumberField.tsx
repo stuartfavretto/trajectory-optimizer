@@ -1,4 +1,12 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
+import { cn } from 'cn';
+import { Field, FieldLabel } from '@/components/ui/field';
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupInput,
+  InputGroupText,
+} from '@/components/ui/input-group';
 
 interface NumberFieldProps {
   label: string;
@@ -8,7 +16,6 @@ interface NumberFieldProps {
   min?: number;
   max?: number;
   step?: number;
-  hint?: string;
   wide?: boolean;
   decimals?: number;
 }
@@ -31,10 +38,10 @@ export function NumberField({
   min,
   max,
   step,
-  hint,
   wide,
   decimals,
 }: NumberFieldProps) {
+  const id = useId();
   const inputRef = useRef<HTMLInputElement>(null);
   const [text, setText] = useState(() => format(value, decimals));
 
@@ -45,20 +52,24 @@ export function NumberField({
   }, [value, decimals]);
 
   return (
-    <label className={`field${wide ? ' field-wide' : ''}`}>
-      <span className="field-label">
+    <Field className={cn('gap-1.5', wide && 'sm:col-span-2')}>
+      <FieldLabel
+        htmlFor={id}
+        className="text-xs leading-tight font-medium text-muted-foreground"
+      >
         {label}
-        {hint && <span className="field-hint">{hint}</span>}
-      </span>
-      <span className="input-wrap">
-        <input
+      </FieldLabel>
+      <InputGroup className="h-10 bg-background/40">
+        <InputGroupInput
           ref={inputRef}
+          id={id}
           type="number"
           inputMode="decimal"
           value={text}
           min={min}
           max={max}
           step={step}
+          className="tabular-nums"
           onChange={(event) => {
             const raw = event.target.value;
             setText(raw);
@@ -77,8 +88,12 @@ export function NumberField({
             else setText(format(parsed, decimals));
           }}
         />
-        {unit && <span className="input-unit">{unit}</span>}
-      </span>
-    </label>
+        {unit && (
+          <InputGroupAddon align="inline-end" className="pointer-events-none pl-1">
+            <InputGroupText className="text-xs">{unit}</InputGroupText>
+          </InputGroupAddon>
+        )}
+      </InputGroup>
+    </Field>
   );
 }

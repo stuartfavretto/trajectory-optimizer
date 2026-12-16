@@ -108,8 +108,10 @@ export interface SurfaceProperties {
   restitution: number;
   /** Coulomb friction coefficient during impact */
   friction: number;
-  /** Fraction of horizontal speed retained through a turf impact. */
+  /** Fraction of horizontal speed retained through a turf impact at a 37.5° descent. */
   tangentialRetention: number;
+  /** How much retention changes for flatter or steeper landings. */
+  descentRetention: number;
   /** Rolling resistance coefficient */
   rollingResistance: number;
 }

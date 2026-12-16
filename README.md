@@ -18,7 +18,8 @@ playback, and carry/roll analysis in the browser.
   top-down cameras, scrubbing, playback speed, and a 3D optimal flight bounds
   overlay.
 - Analyses club delivery (club speed, attack angle, dynamic loft, club loft)
-  with a TrackMan-style Ball Flight Optimizer panel.
+  with a TrackMan-style Ball Flight Optimizer panel built as a mobile-first
+  score card and horizontal comparison tracks.
 - Summarises carry, total, apex, flight time, and descent angle in a single
   stat row.
 - Ships with Driver, 7-iron, and pitching-wedge tour presets and imperial /
@@ -77,8 +78,9 @@ dω/dt = −R₁ (ρ/ρ₀) (|v_rel| / r) ω
 - Ground crossing is found by bisection on the RK4 step.
 - The normal impulse uses a coefficient of restitution; the tangential impulse
   uses Coulomb friction capped at the impulse that would stop slip.
-- A calibrated turf-retention factor and rolling resistance model the energy
-  absorbed by the fairway, green, or rough.
+- A descent-sensitive turf-retention factor and rolling resistance model the
+  energy absorbed by the fairway, green, or rough. Shallower landings keep more
+  forward speed, so lower-trajectory drives run out further than steep ones.
 - Carry is the high-confidence output. Bounce and roll are deliberately
   semi-empirical and should be read as calibrated estimates.
 
@@ -87,12 +89,15 @@ dω/dt = −R₁ (ρ/ρ₀) (|v_rel| / r) ω
 `src/physics/optimizer.ts` evaluates candidate dynamic-loft deliveries using the
 app's own flight model (`simulate()`) and current atmospheric/wind/surface
 settings, then compares the current shot against the winning delivery across six
-gauged metrics: **attack angle**, **spin loft**, **ball speed**, **launch angle**,
-**spin rate**, and **peak height**.
+compared metrics: **attack angle**, **spin loft**, **ball speed**, **launch angle**,
+**spin rate**, and **apex height**.
 
 - **Modes**:
   - **Driver**: `Carry` (maximises carry), `Total` (maximises carry + roll),
-    and `Carry + total` (`carry + 0.5 × roll`).
+    and `Carry + total` (an equal blend of carry and total, `carry + 0.5 × roll`).
+    Carry targets a higher launch and more spin; total trades some carry for a
+    flatter landing and extra roll-out; the blended mode sits between them.
+    Switching modes therefore changes the optimal launch, spin and apex windows.
   - **Iron / Wedge**: `High`, `Mid`, and `Low` trajectory windows (targeting
     attack angle and peak height windows for the player's club speed).
 - **Published TrackMan anchors**: club delivery coefficients (`launchShare`,
@@ -131,6 +136,10 @@ npm run build    # type-check and production build
 npm run lint     # Oxlint
 ```
 
+The frontend uses Tailwind CSS v4 and shadcn/ui. Theme tokens live in
+`src/index.css`; add components with the shadcn CLI so they keep the project's
+aliases and styling conventions.
+
 ## Conventions and limitations
 
 - World axes: `+x` downrange, `+y` right, `+z` up.
@@ -148,6 +157,7 @@ npm run lint     # Oxlint
 ```
 src/physics/   atmosphere, aerodynamics, forces, RK4, impact, simulation, optimizer
 src/scene/     Three.js flight scene and React wrapper
-src/ui/        shot form, optimizer panel, results, unit display helpers
-tests/         benchmark, optimizer, and behaviour tests
+src/ui/        shot form, optimizer panel, results, unit display and track helpers
+src/components/ui/  shadcn/ui components and the read-only MetricSlider extension
+tests/         benchmark, optimizer, track, and behaviour tests
 ```

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { buildAtmosphere } from '../src/physics/atmosphere';
+import { impactRetention, SURFACES } from '../src/physics/impact';
 import { createDefaultInput } from '../src/physics/presets';
 import { simulate } from '../src/physics/simulate';
 import { MPH_TO_MS, YD_TO_M } from '../src/physics/units';
@@ -148,6 +149,13 @@ describe('radar benchmark shots', () => {
     const rough = simulate({ ...base(), surface: 'rough' });
     expect(rough.roll).toBeLessThan(fairway.roll);
     expect(rough.total).toBeLessThan(fairway.total);
+  });
+
+  it('retains more forward speed on shallower turf landings', () => {
+    const fairway = SURFACES.fairway;
+    expect(impactRetention(28, fairway)).toBeGreaterThan(impactRetention(48, fairway));
+    expect(impactRetention(37.5, fairway)).toBeCloseTo(fairway.tangentialRetention, 6);
+    expect(impactRetention(20, fairway)).toBe(impactRetention(25, fairway));
   });
 
   it('start direction sends the ball to the right', () => {

@@ -13,10 +13,24 @@ import { OptimizerPanel } from './ui/OptimizerPanel';
 import { ResultPanel } from './ui/ResultPanel';
 import { ShotForm } from './ui/ShotForm';
 import type { UnitSystem } from './ui/display';
-import './App.css';
+import {
+  Sheet,
+  SheetContent,
+  SheetHeader,
+  SheetTitle,
+} from '@/components/ui/sheet';
+import { TooltipProvider } from '@/components/ui/tooltip';
 
 const initialInput = createDefaultInput();
 const initialResult = simulate(initialInput);
+
+function SetupHeading() {
+  return (
+    <h2 className="text-xs font-medium tracking-[0.16em] text-muted-foreground uppercase">
+      Shot setup
+    </h2>
+  );
+}
 
 function App() {
   const [units, setUnits] = useState<UnitSystem>('imperial');
@@ -27,6 +41,7 @@ function App() {
   const [dirty, setDirty] = useState(false);
   const [mode, setMode] = useState<OptimizerMode>('carry');
   const [showOptimal, setShowOptimal] = useState(true);
+  const [setupOpen, setSetupOpen] = useState(false);
 
   const optimizer = useMemo(
     () => optimizeShot(simulatedInput, result, mode),
@@ -88,60 +103,73 @@ function App() {
     setDirty(false);
   };
 
-  return (
-    <div className="app">
-      <div className="layout">
-        <aside className="sidebar card">
-          <div className="sidebar-head">
-            <h2>Shot setup</h2>
-            <div className="unit-toggle" role="group" aria-label="Display units">
-              <button
-                type="button"
-                className={units === 'imperial' ? 'active' : ''}
-                onClick={() => setUnits('imperial')}
-              >
-                mph · yd
-              </button>
-              <button
-                type="button"
-                className={units === 'metric' ? 'active' : ''}
-                onClick={() => setUnits('metric')}
-              >
-                m/s · m
-              </button>
-            </div>
-          </div>
-          <ShotForm
-            input={input}
-            units={units}
-            presetId={presetId}
-            dirty={dirty}
-            onChange={update}
-            onPreset={applyPreset}
-            onSimulate={runSimulation}
-            onReset={reset}
-          />
-        </aside>
+  const setupFormProps = {
+    input,
+    units,
+    presetId,
+    dirty,
+    onChange: update,
+    onPreset: applyPreset,
+    onReset: reset,
+  };
 
-        <main className="main">
-          <GolfScene
-            result={result}
-            optimalPreview={optimalPreview}
-            showOptimal={showOptimal}
-            onToggleOptimal={() => setShowOptimal((value) => !value)}
-            units={units}
-          />
-          <OptimizerPanel
-            input={simulatedInput}
-            optimizer={optimizer}
-            units={units}
-            mode={mode}
-            onModeChange={setMode}
-          />
-          <ResultPanel result={result} units={units} />
+  return (
+    <TooltipProvider>
+      <div className="min-h-dvh bg-background lg:flex lg:h-dvh lg:flex-col lg:overflow-hidden">
+        <main className="grid min-h-0 w-full flex-1 grid-cols-1 lg:grid-cols-[minmax(0,1fr)_400px] xl:grid-cols-[340px_minmax(0,1fr)_420px]">
+          <aside className="hidden min-h-0 flex-col overflow-hidden border-r border-white/6 bg-card xl:col-start-1 xl:row-start-1 xl:flex xl:h-full">
+            <div className="border-b border-white/6 px-4 py-4 sm:px-5">
+              <SetupHeading />
+            </div>
+            <ShotForm {...setupFormProps} onSimulate={runSimulation} />
+          </aside>
+
+          <div className="order-2 flex min-w-0 flex-col bg-background lg:order-none lg:col-start-1 lg:row-start-1 lg:min-h-0 lg:overflow-hidden lg:border-b-0 lg:border-r xl:col-start-2">
+            <GolfScene
+              result={result}
+              optimalPreview={optimalPreview}
+              showOptimal={showOptimal}
+              onToggleOptimal={() => setShowOptimal((value) => !value)}
+              units={units}
+            />
+            <ResultPanel result={result} units={units} />
+          </div>
+
+          <div className="order-1 min-w-0 border-b border-white/6 bg-card lg:order-none lg:col-start-2 lg:row-start-1 lg:min-h-0 lg:overflow-y-auto lg:border-b-0 xl:col-start-3">
+            <OptimizerPanel
+              input={simulatedInput}
+              optimizer={optimizer}
+              units={units}
+              mode={mode}
+              onModeChange={setMode}
+              onUnitsChange={setUnits}
+              onOpenSetup={() => setSetupOpen(true)}
+            />
+          </div>
         </main>
+
+        <Sheet open={setupOpen} onOpenChange={setSetupOpen}>
+          <SheetContent
+            side="right"
+            aria-describedby={undefined}
+            className="gap-0 overflow-hidden p-0 data-[side=right]:w-[94vw] data-[side=right]:sm:max-w-md"
+          >
+            <SheetHeader className="border-b border-white/6 px-4 py-4 pr-12">
+              <SheetTitle className="text-xs font-medium tracking-[0.16em] text-muted-foreground uppercase">
+                Shot setup
+              </SheetTitle>
+            </SheetHeader>
+            <ShotForm
+              {...setupFormProps}
+              onSimulate={() => {
+                runSimulation();
+                setSetupOpen(false);
+              }}
+            />
+          </SheetContent>
+        </Sheet>
       </div>
-    </div>
+    </TooltipProvider>
   );
 }
 
