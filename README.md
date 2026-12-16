@@ -1,7 +1,7 @@
 # OptiTraj
 
 A golf-ball flight laboratory: a physically grounded flight model, 3D trajectory
-playback, and carry/roll analysis in the browser.
+analysis, and carry/roll optimization in the browser.
 
 **Live demo:** https://stuartfavretto.github.io/trajectory-optimizer/
 
@@ -14,16 +14,22 @@ playback, and carry/roll analysis in the browser.
 - Models wind, temperature, humidity, altitude, and sea-level pressure.
 - Integrates the flight with fourth-order Runge–Kutta at a 1 ms step, detects
   ground contact by bisection, then resolves bounce and roll.
-- Renders the full trajectory in a Three.js scene with broadcast, side, and
-  top-down cameras, scrubbing, playback speed, and a 3D optimal flight bounds
-  overlay.
+- Renders the full resulting trajectory statically in a Three.js scene, with
+  broadcast, side, and top-down cameras selected from a combobox and a 3D
+  optimal flight bounds overlay.
 - Analyses club delivery (club speed, attack angle, dynamic loft, club loft)
-  with a TrackMan-style Ball Flight Optimizer panel built as a mobile-first
-  score card and horizontal comparison tracks.
-- Summarises carry, total, apex, flight time, and descent angle in a single
-  stat row.
-- Ships with Driver, 7-iron, and pitching-wedge tour presets and imperial /
-  metric display units.
+  with a Ball Flight Optimizer panel: carry/total summary scores plus read-only
+  comparison tracks that pair each metric's current value against its optimal
+  window on a real value axis.
+- Summarises carry, total, apex, flight time, and descent angle in a row of
+  data cards.
+- Groups setup in a shadcn sidebar with **Tour Presets** (Driver, 7 Iron,
+  Pitching Wedge) and **Custom** tabs, shared **Advanced** conditions, and a
+  footer to run or reset the simulation. Imperial / metric display units live
+  behind the sidebar header gear menu.
+- Uses a bottom dock to toggle the setup sidebar and results bar, switch tour
+  presets, and — on phones — switch between full-screen trajectory and
+  optimizer views with the layers menu.
 
 ## Physics model
 
@@ -92,6 +98,10 @@ settings, then compares the current shot against the winning delivery across six
 compared metrics: **attack angle**, **spin loft**, **ball speed**, **launch angle**,
 **spin rate**, and **apex height**.
 
+- **Optimizer panel**: the summary compares current and optimal carry/total
+  distances, and the six metric tracks use fixed-width optimal bands, a white
+  current-value marker, and real axis tick labels. Optimizer rows are
+  read-only.
 - **Modes**:
   - **Driver**: `Carry` (maximises carry), `Total` (maximises carry + roll),
     and `Carry + total` (an equal blend of carry and total, `carry + 0.5 × roll`).
@@ -157,7 +167,7 @@ aliases and styling conventions.
 ```
 src/physics/   atmosphere, aerodynamics, forces, RK4, impact, simulation, optimizer
 src/scene/     Three.js flight scene and React wrapper
-src/ui/        shot form, optimizer panel, results, unit display and track helpers
+src/ui/        setup sidebar and form, bottom dock, optimizer panel, results, display helpers
 src/components/ui/  shadcn/ui components and the read-only MetricSlider extension
 tests/         benchmark, optimizer, track, and behaviour tests
 ```

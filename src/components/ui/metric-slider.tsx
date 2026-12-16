@@ -48,18 +48,18 @@ function MetricSlider({
     >
       <SliderPrimitive.Track
         data-slot="slider-track"
-        className="relative h-6 w-full grow overflow-hidden rounded-full bg-track"
+        className="relative h-1 w-full grow rounded-full bg-track"
       >
         <span
           data-slot="metric-band"
           data-in-range={inRange}
           style={{ left: `${bandStart}%`, width: `${width}%` }}
-          className="absolute inset-y-0 rounded-full bg-primary transition-[left,width,background-color] duration-300 data-[in-range=false]:bg-band-muted motion-reduce:transition-none"
+          className="absolute top-1/2 h-3 -translate-y-1/2 rounded-full bg-primary transition-[left,width,background-color] duration-300 data-[in-range=false]:bg-band-muted motion-reduce:transition-none"
         />
       </SliderPrimitive.Track>
       <SliderPrimitive.Thumb
         data-slot="slider-thumb"
-        className="pointer-events-none block size-6 shrink-0 rounded-full border-[3px] border-card bg-white shadow-[0_2px_8px_rgba(0,0,0,0.45)] outline-hidden select-none"
+        className="pointer-events-none relative z-10 block size-4 shrink-0 rounded-full border-2 border-background bg-white shadow-[0_2px_8px_rgba(0,0,0,0.45)] outline-hidden select-none"
       />
     </SliderPrimitive.Root>
   )

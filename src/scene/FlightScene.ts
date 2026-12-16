@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
-import type { ShotResult, TrajectorySample } from '../physics/types';
+import type { ShotResult } from '../physics/types';
 import { distanceFactor, distanceUnit, format, type UnitSystem } from '../ui/display';
 
 export type CameraView = 'broadcast' | 'side' | 'top';
@@ -63,41 +63,6 @@ function createGroundTexture(): THREE.CanvasTexture {
   return texture;
 }
 
-function createBallTexture(): THREE.CanvasTexture {
-  const size = 512;
-  const canvas = document.createElement('canvas');
-  canvas.width = size;
-  canvas.height = size;
-  const ctx = canvas.getContext('2d');
-  if (!ctx) throw new Error('Canvas 2D unavailable');
-
-  ctx.fillStyle = '#f5f8f2';
-  ctx.fillRect(0, 0, size, size);
-
-  const spacing = 27;
-  for (let row = 0; row * spacing < size + spacing; row++) {
-    const offset = row % 2 === 0 ? 0 : spacing / 2;
-    for (let col = -1; col * spacing < size + spacing; col++) {
-      const cx = col * spacing + offset;
-      const cy = row * spacing;
-      const dimple = ctx.createRadialGradient(cx - 3, cy - 3, 1, cx, cy, 9);
-      dimple.addColorStop(0, 'rgba(105,120,105,0.55)');
-      dimple.addColorStop(0.7, 'rgba(160,172,158,0.25)');
-      dimple.addColorStop(1, 'rgba(255,255,255,0)');
-      ctx.fillStyle = dimple;
-      ctx.beginPath();
-      ctx.arc(cx, cy, 9, 0, Math.PI * 2);
-      ctx.fill();
-    }
-  }
-
-  const texture = new THREE.CanvasTexture(canvas);
-  texture.colorSpace = THREE.SRGBColorSpace;
-  texture.wrapS = THREE.RepeatWrapping;
-  texture.wrapT = THREE.RepeatWrapping;
-  return texture;
-}
-
 function makeTextSprite(text: string, color = '#bff3d4'): THREE.Sprite {
   const fontSize = 46;
   const font = `600 ${fontSize}px Inter, system-ui, sans-serif`;
@@ -155,44 +120,26 @@ function clearGroup(group: THREE.Group) {
   }
 }
 
-const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
-
 export class FlightScene {
   private container: HTMLElement;
   private renderer: THREE.WebGLRenderer;
   private scene: THREE.Scene;
   private camera: THREE.PerspectiveCamera;
   private controls: OrbitControls;
-  private clock = new THREE.Clock();
   private raf = 0;
   private observer: ResizeObserver;
 
   private shot: ShotResult | null = null;
   private optimalPreview: OptimalFlightPreview | null = null;
   private units: UnitSystem = 'imperial';
-  private samples: TrajectorySample[] = [];
-  private duration = 0;
-  private time = 0;
-  private playing = false;
-  private playbackSpeed = 1;
+  private samples: ShotResult['samples'] = [];
   private view: CameraView = 'broadcast';
-
-  private ball: THREE.Mesh;
-  private shadow: THREE.Mesh;
-  private trail: THREE.Line;
-  private trailPoints: THREE.Vector3[] = [];
-  private spinAxis = new THREE.Vector3(0, 1, 0);
 
   private trajectoryGroup = new THREE.Group();
   private optimalGroup = new THREE.Group();
   private markerGroup = new THREE.Group();
   private landingGroup = new THREE.Group();
   private distanceLabels: THREE.Sprite[] = [];
-
-  private lastProgress = 0;
-
-  onProgress?: (time: number, duration: number) => void;
-  onEnd?: () => void;
 
   constructor(container: HTMLElement) {
     this.container = container;
@@ -264,49 +211,6 @@ export class FlightScene {
     teeRing.position.y = 0.05;
     this.scene.add(teeRing);
 
-    this.ball = new THREE.Mesh(
-      new THREE.SphereGeometry(1.15, 48, 32),
-      new THREE.MeshStandardMaterial({
-        map: createBallTexture(),
-        roughness: 0.36,
-        metalness: 0.04,
-        emissive: 0x153a26,
-        emissiveIntensity: 0.25,
-      }),
-    );
-    this.ball.position.set(0, 0, 0);
-    this.scene.add(this.ball);
-
-    this.shadow = new THREE.Mesh(
-      new THREE.CircleGeometry(1.9, 32),
-      new THREE.MeshBasicMaterial({
-        color: 0x000000,
-        transparent: true,
-        opacity: 0.28,
-        depthWrite: false,
-      }),
-    );
-    this.shadow.rotation.x = -Math.PI / 2;
-    this.shadow.position.y = 0.06;
-    this.scene.add(this.shadow);
-
-    const trailGeometry = new THREE.BufferGeometry();
-    trailGeometry.setAttribute(
-      'position',
-      new THREE.BufferAttribute(new Float32Array(140 * 3), 3),
-    );
-    trailGeometry.setDrawRange(0, 0);
-    this.trail = new THREE.Line(
-      trailGeometry,
-      new THREE.LineBasicMaterial({
-        color: 0xe8fff2,
-        transparent: true,
-        opacity: 0.7,
-      }),
-    );
-    this.trail.frustumCulled = false;
-    this.scene.add(this.trail);
-
     this.scene.add(
       this.trajectoryGroup,
       this.optimalGroup,
@@ -324,21 +228,11 @@ export class FlightScene {
     this.shot = result;
     this.units = units;
     this.samples = result.samples;
-    this.duration = Math.max(
-      0.01,
-      result.samples[result.samples.length - 1]?.t ?? result.totalTime,
-    );
-    this.time = 0;
-    this.playing = true;
-    this.trailPoints = [];
-    this.trail.geometry.setDrawRange(0, 0);
 
     this.rebuildTrajectory(result);
     this.rebuildMarkers(result);
     this.rebuildLanding(result);
     this.applyView();
-    this.updateBall(0);
-    this.emitProgress(true);
   }
 
   setOptimal(preview: OptimalFlightPreview | null) {
@@ -348,42 +242,6 @@ export class FlightScene {
       this.rebuildMarkers(this.shot);
       this.applyView();
     }
-  }
-
-  play() {
-    if (this.time >= this.duration) {
-      this.time = 0;
-      this.trailPoints = [];
-    }
-    this.playing = true;
-  }
-
-  pause() {
-    this.playing = false;
-  }
-
-  setPlaying(playing: boolean) {
-    if (playing) this.play();
-    else this.pause();
-  }
-
-  replay() {
-    this.time = 0;
-    this.trailPoints = [];
-    this.updateBall(0);
-    this.playing = true;
-    this.emitProgress(true);
-  }
-
-  seek(time: number) {
-    this.time = Math.min(Math.max(time, 0), this.duration);
-    this.trailPoints = [];
-    this.updateBall(0);
-    this.emitProgress(true);
-  }
-
-  setSpeed(speed: number) {
-    this.playbackSpeed = speed;
   }
 
   setView(view: CameraView) {
@@ -727,116 +585,10 @@ export class FlightScene {
     this.landingGroup.add(restLabel);
   }
 
-  private sampleAt(time: number): TrajectorySample {
-    const samples = this.samples;
-    if (samples.length === 0) {
-      return {
-        t: time,
-        pos: { x: 0, y: 0, z: 0 },
-        vel: { x: 0, y: 0, z: 0 },
-        spin: { x: 0, y: 0, z: 0 },
-        phase: 'flight',
-      };
-    }
-    if (time <= samples[0].t) return samples[0];
-    const last = samples[samples.length - 1];
-    if (time >= last.t) return last;
-
-    let low = 0;
-    let high = samples.length - 1;
-    while (high - low > 1) {
-      const mid = (low + high) >> 1;
-      if (samples[mid].t <= time) low = mid;
-      else high = mid;
-    }
-    const a = samples[low];
-    const b = samples[high];
-    const span = b.t - a.t || 1;
-    const t = (time - a.t) / span;
-
-    return {
-      t: time,
-      pos: {
-        x: lerp(a.pos.x, b.pos.x, t),
-        y: lerp(a.pos.y, b.pos.y, t),
-        z: lerp(a.pos.z, b.pos.z, t),
-      },
-      vel: {
-        x: lerp(a.vel.x, b.vel.x, t),
-        y: lerp(a.vel.y, b.vel.y, t),
-        z: lerp(a.vel.z, b.vel.z, t),
-      },
-      spin: {
-        x: lerp(a.spin.x, b.spin.x, t),
-        y: lerp(a.spin.y, b.spin.y, t),
-        z: lerp(a.spin.z, b.spin.z, t),
-      },
-      phase: a.phase,
-    };
-  }
-
-  private updateBall(dt: number) {
-    const sample = this.sampleAt(this.time);
-    const position = toWorld(sample.pos);
-    this.ball.position.copy(position);
-
-    const apex = Math.max(this.shot?.apex ?? 30, 1);
-    const scale = THREE.MathUtils.clamp(
-      1 - (Math.max(0, sample.pos.z) / apex) * 0.62,
-      0.34,
-      1,
-    );
-    this.shadow.position.set(position.x, 0.06, position.z);
-    this.shadow.scale.set(scale, scale, 1);
-    (this.shadow.material as THREE.MeshBasicMaterial).opacity = 0.3 * scale;
-
-    const spinLength = Math.hypot(sample.spin.x, sample.spin.y, sample.spin.z);
-    if (spinLength > 1e-3 && dt > 0) {
-      this.spinAxis.set(sample.spin.x, sample.spin.z, sample.spin.y).normalize();
-      const angle = Math.min(spinLength * dt * 0.018, 0.45);
-      this.ball.rotateOnWorldAxis(this.spinAxis, angle);
-    }
-
-    if (this.playing) {
-      this.trailPoints.push(position.clone());
-      if (this.trailPoints.length > 140) this.trailPoints.shift();
-      const attribute = this.trail.geometry.getAttribute('position') as THREE.BufferAttribute;
-      const array = attribute.array as Float32Array;
-      for (let i = 0; i < this.trailPoints.length; i++) {
-        const point = this.trailPoints[i];
-        array[i * 3] = point.x;
-        array[i * 3 + 1] = point.y;
-        array[i * 3 + 2] = point.z;
-      }
-      attribute.needsUpdate = true;
-      this.trail.geometry.setDrawRange(0, this.trailPoints.length);
-    }
-  }
-
-  private emitProgress(force = false) {
-    const now = performance.now();
-    if (!force && now - this.lastProgress < 90) return;
-    this.lastProgress = now;
-    this.onProgress?.(this.time, this.duration);
-  }
-
   private animate = () => {
     this.raf = requestAnimationFrame(this.animate);
-    const dt = Math.min(this.clock.getDelta(), 0.05);
-
-    if (this.playing && this.duration > 0) {
-      const previous = this.time;
-      this.time = Math.min(this.duration, this.time + dt * this.playbackSpeed);
-      this.updateBall(this.time - previous);
-      if (this.time >= this.duration) {
-        this.playing = false;
-        this.onEnd?.();
-      }
-    }
-
     this.controls.update();
     this.renderer.render(this.scene, this.camera);
-    this.emitProgress();
   };
 
   dispose() {

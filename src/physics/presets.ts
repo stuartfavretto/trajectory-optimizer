@@ -62,7 +62,7 @@ export const CLUB_PRESETS: ClubPreset[] = [
   },
   {
     id: 'seven-iron',
-    name: '7-iron',
+    name: '7 Iron',
     detail: '120 mph · 16.3° · 7,097 rpm',
     ballSpeedMph: 120,
     launchAngle: 16.3,
@@ -75,7 +75,7 @@ export const CLUB_PRESETS: ClubPreset[] = [
   },
   {
     id: 'wedge',
-    name: 'Pitching wedge',
+    name: 'Pitching Wedge',
     detail: '102 mph · 24.2° · 9,304 rpm',
     ballSpeedMph: 102,
     launchAngle: 24.2,

@@ -1,5 +1,4 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import { cn } from 'cn';
 import { Field, FieldLabel } from '@/components/ui/field';
 import {
   InputGroup,
@@ -16,8 +15,11 @@ interface NumberFieldProps {
   min?: number;
   max?: number;
   step?: number;
-  wide?: boolean;
   decimals?: number;
+}
+
+function trim(value: number, digits: number): string {
+  return String(Number(value.toFixed(digits)));
 }
 
 function format(value: number, decimals?: number): string {
@@ -25,9 +27,8 @@ function format(value: number, decimals?: number): string {
   if (decimals !== undefined) return value.toFixed(decimals);
   const abs = Math.abs(value);
   if (abs >= 1000) return value.toFixed(0);
-  if (abs >= 100) return value.toFixed(abs % 1 === 0 ? 0 : 1);
-  if (abs >= 10) return value.toFixed(1);
-  return value.toFixed(2);
+  if (abs >= 10) return trim(value, 1);
+  return trim(value, 2);
 }
 
 export function NumberField({
@@ -38,7 +39,6 @@ export function NumberField({
   min,
   max,
   step,
-  wide,
   decimals,
 }: NumberFieldProps) {
   const id = useId();
@@ -52,14 +52,14 @@ export function NumberField({
   }, [value, decimals]);
 
   return (
-    <Field className={cn('gap-1.5', wide && 'sm:col-span-2')}>
+    <Field className="gap-1.5">
       <FieldLabel
         htmlFor={id}
-        className="text-xs leading-tight font-medium text-muted-foreground"
+        className="text-sm leading-none font-medium text-foreground"
       >
         {label}
       </FieldLabel>
-      <InputGroup className="h-10 bg-background/40">
+      <InputGroup className="h-8 rounded-[10px] border-border bg-[#262626]/30 shadow-none">
         <InputGroupInput
           ref={inputRef}
           id={id}
@@ -69,7 +69,7 @@ export function NumberField({
           min={min}
           max={max}
           step={step}
-          className="tabular-nums"
+          className="h-8 px-2.5 text-sm tabular-nums [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
           onChange={(event) => {
             const raw = event.target.value;
             setText(raw);
@@ -89,8 +89,13 @@ export function NumberField({
           }}
         />
         {unit && (
-          <InputGroupAddon align="inline-end" className="pointer-events-none pl-1">
-            <InputGroupText className="text-xs">{unit}</InputGroupText>
+          <InputGroupAddon
+            align="inline-end"
+            className="pointer-events-none py-0 pr-2.5 pl-1"
+          >
+            <InputGroupText className="text-xs text-muted-foreground">
+              {unit}
+            </InputGroupText>
           </InputGroupAddon>
         )}
       </InputGroup>

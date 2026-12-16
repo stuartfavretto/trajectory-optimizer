@@ -1,4 +1,5 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type CSSProperties } from 'react';
+import { cn } from 'cn';
 import { createDefaultInput, type ClubPreset } from './physics/presets';
 import {
   defaultOptimizerMode,
@@ -9,28 +10,17 @@ import { simulate } from './physics/simulate';
 import type { ShotInput, ShotResult } from './physics/types';
 import { MPH_TO_MS } from './physics/units';
 import { GolfScene } from './scene/GolfScene';
+import { BottomDock, type MobileView } from './ui/BottomDock';
 import { OptimizerPanel } from './ui/OptimizerPanel';
 import { ResultPanel } from './ui/ResultPanel';
-import { ShotForm } from './ui/ShotForm';
+import { SetupSidebar } from './ui/SetupSidebar';
+import type { SettingsTab } from './ui/ShotForm';
 import type { UnitSystem } from './ui/display';
-import {
-  Sheet,
-  SheetContent,
-  SheetHeader,
-  SheetTitle,
-} from '@/components/ui/sheet';
+import { SidebarInset, SidebarProvider } from '@/components/ui/sidebar';
 import { TooltipProvider } from '@/components/ui/tooltip';
 
 const initialInput = createDefaultInput();
 const initialResult = simulate(initialInput);
-
-function SetupHeading() {
-  return (
-    <h2 className="text-xs font-medium tracking-[0.16em] text-muted-foreground uppercase">
-      Shot setup
-    </h2>
-  );
-}
 
 function App() {
   const [units, setUnits] = useState<UnitSystem>('imperial');
@@ -40,8 +30,12 @@ function App() {
   const [presetId, setPresetId] = useState('driver');
   const [dirty, setDirty] = useState(false);
   const [mode, setMode] = useState<OptimizerMode>('carry');
-  const [showOptimal, setShowOptimal] = useState(true);
-  const [setupOpen, setSetupOpen] = useState(false);
+  const [settingsTab, setSettingsTab] = useState<SettingsTab>('presets');
+  const [resultsOpen, setResultsOpen] = useState(true);
+  const [mobileView, setMobileView] = useState<MobileView>('scene');
+  const [sidebarOpen, setSidebarOpen] = useState(
+    () => typeof window === 'undefined' || window.innerWidth >= 1280,
+  );
 
   const optimizer = useMemo(
     () => optimizeShot(simulatedInput, result, mode),
@@ -63,7 +57,7 @@ function App() {
     setDirty(true);
   };
 
-  const applyPreset = (preset: ClubPreset) => {
+  const applyPreset = (preset: ClubPreset, showPresetTab = false) => {
     const next: ShotInput = {
       ...input,
       ballSpeed: preset.ballSpeedMph * MPH_TO_MS,
@@ -82,6 +76,7 @@ function App() {
     setResult(simulate(next));
     setMode(defaultOptimizerMode(preset.clubType));
     setDirty(false);
+    if (showPresetTab) setSettingsTab('presets');
   };
 
   const runSimulation = () => {
@@ -101,73 +96,96 @@ function App() {
     setResult(simulate(next));
     setMode(defaultOptimizerMode(next.clubType));
     setDirty(false);
-  };
-
-  const setupFormProps = {
-    input,
-    units,
-    presetId,
-    dirty,
-    onChange: update,
-    onPreset: applyPreset,
-    onReset: reset,
+    setSettingsTab('presets');
   };
 
   return (
     <TooltipProvider>
-      <div className="min-h-dvh bg-background lg:flex lg:h-dvh lg:flex-col lg:overflow-hidden">
-        <main className="grid min-h-0 w-full flex-1 grid-cols-1 lg:grid-cols-[minmax(0,1fr)_400px] xl:grid-cols-[340px_minmax(0,1fr)_420px]">
-          <aside className="hidden min-h-0 flex-col overflow-hidden border-r border-white/6 bg-card xl:col-start-1 xl:row-start-1 xl:flex xl:h-full">
-            <div className="border-b border-white/6 px-4 py-4 sm:px-5">
-              <SetupHeading />
+      <div className="flex h-dvh w-full flex-col overflow-hidden bg-background [--dock-height:64px] md:[--dock-height:89px]">
+        <SidebarProvider
+          open={sidebarOpen}
+          onOpenChange={setSidebarOpen}
+          style={{ '--sidebar-width': '350px' } as CSSProperties}
+          className="h-[calc(100dvh-var(--dock-height))] min-h-0 w-full overflow-hidden"
+        >
+          <SetupSidebar
+            input={input}
+            units={units}
+            presetId={presetId}
+            dirty={dirty}
+            tab={settingsTab}
+            onUnitsChange={setUnits}
+            onChange={update}
+            onPreset={applyPreset}
+            onTabChange={setSettingsTab}
+            onSimulate={runSimulation}
+            onReset={reset}
+          />
+
+          <SidebarInset className="flex h-full min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-background">
+            <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+              <div className="flex min-h-0 min-w-0 flex-1 overflow-hidden">
+                <section
+                  aria-label="Trajectory view"
+                  className={cn(
+                    'relative min-h-0 min-w-0 flex-1 flex-col overflow-hidden',
+                    mobileView === 'scene' ? 'flex' : 'hidden md:flex',
+                  )}
+                >
+                  <GolfScene
+                    result={result}
+                    optimalPreview={optimalPreview}
+                    units={units}
+                  />
+                </section>
+
+                <section
+                  aria-label="Optimizer view"
+                  className={cn(
+                    'min-h-0 min-w-0 flex-1 flex-col overflow-y-auto bg-background',
+                    mobileView === 'optimizer' ? 'flex' : 'hidden md:flex',
+                  )}
+                >
+                  <OptimizerPanel
+                    input={simulatedInput}
+                    optimizer={optimizer}
+                    units={units}
+                    mode={mode}
+                    onModeChange={setMode}
+                  />
+                </section>
+              </div>
+
+              <div
+                className={cn(
+                  'shrink-0 overflow-hidden transition-[height] duration-300 ease-out motion-reduce:transition-none',
+                  mobileView === 'scene' ? 'block' : 'hidden md:block',
+                  resultsOpen ? 'h-[164px]' : 'h-0',
+                )}
+                aria-hidden={!resultsOpen}
+                inert={!resultsOpen}
+              >
+                <div
+                  className={cn(
+                    'transition-opacity duration-300 ease-out motion-reduce:transition-none',
+                    resultsOpen ? 'opacity-100' : 'opacity-0',
+                  )}
+                >
+                  <ResultPanel result={result} units={units} />
+                </div>
+              </div>
             </div>
-            <ShotForm {...setupFormProps} onSimulate={runSimulation} />
-          </aside>
+          </SidebarInset>
 
-          <div className="order-2 flex min-w-0 flex-col bg-background lg:order-none lg:col-start-1 lg:row-start-1 lg:min-h-0 lg:overflow-hidden lg:border-b-0 lg:border-r xl:col-start-2">
-            <GolfScene
-              result={result}
-              optimalPreview={optimalPreview}
-              showOptimal={showOptimal}
-              onToggleOptimal={() => setShowOptimal((value) => !value)}
-              units={units}
-            />
-            <ResultPanel result={result} units={units} />
-          </div>
-
-          <div className="order-1 min-w-0 border-b border-white/6 bg-card lg:order-none lg:col-start-2 lg:row-start-1 lg:min-h-0 lg:overflow-y-auto lg:border-b-0 xl:col-start-3">
-            <OptimizerPanel
-              input={simulatedInput}
-              optimizer={optimizer}
-              units={units}
-              mode={mode}
-              onModeChange={setMode}
-              onUnitsChange={setUnits}
-              onOpenSetup={() => setSetupOpen(true)}
-            />
-          </div>
-        </main>
-
-        <Sheet open={setupOpen} onOpenChange={setSetupOpen}>
-          <SheetContent
-            side="right"
-            aria-describedby={undefined}
-            className="gap-0 overflow-hidden p-0 data-[side=right]:w-[94vw] data-[side=right]:sm:max-w-md"
-          >
-            <SheetHeader className="border-b border-white/6 px-4 py-4 pr-12">
-              <SheetTitle className="text-xs font-medium tracking-[0.16em] text-muted-foreground uppercase">
-                Shot setup
-              </SheetTitle>
-            </SheetHeader>
-            <ShotForm
-              {...setupFormProps}
-              onSimulate={() => {
-                runSimulation();
-                setSetupOpen(false);
-              }}
-            />
-          </SheetContent>
-        </Sheet>
+          <BottomDock
+            presetId={presetId}
+            onPreset={(preset) => applyPreset(preset, true)}
+            resultsOpen={resultsOpen}
+            onResultsToggle={() => setResultsOpen((open) => !open)}
+            mobileView={mobileView}
+            onMobileViewChange={setMobileView}
+          />
+        </SidebarProvider>
       </div>
     </TooltipProvider>
   );

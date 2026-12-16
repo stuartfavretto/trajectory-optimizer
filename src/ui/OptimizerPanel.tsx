@@ -1,4 +1,3 @@
-import { SlidersHorizontal } from 'lucide-react';
 import { cn } from 'cn';
 import {
   optimizerModesFor,
@@ -7,16 +6,16 @@ import {
   type OptimizerResult,
 } from '../physics/optimizer';
 import type { ShotInput } from '../physics/types';
-import { Button } from '@/components/ui/button';
+import { Card, CardContent } from '@/components/ui/card';
 import {
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-} from '@/components/ui/card';
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import { MetricSlider } from '@/components/ui/metric-slider';
-import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
-import { UnitToggle } from './UnitToggle';
 import { distanceFactor, distanceUnit, format, type UnitSystem } from './display';
 import {
   buildTrack,
@@ -31,8 +30,6 @@ interface OptimizerPanelProps {
   units: UnitSystem;
   mode: OptimizerMode;
   onModeChange: (mode: OptimizerMode) => void;
-  onUnitsChange: (units: UnitSystem) => void;
-  onOpenSetup: () => void;
 }
 
 const MODE_LABELS: Record<OptimizerMode, string> = {
@@ -42,15 +39,6 @@ const MODE_LABELS: Record<OptimizerMode, string> = {
   high: 'High',
   mid: 'Mid',
   low: 'Low',
-};
-
-const MODE_HINTS: Record<OptimizerMode, string> = {
-  carry: 'Maximise carry distance',
-  total: 'Maximise carry plus roll',
-  balanced: 'Balance carry and total',
-  high: 'High trajectory window',
-  mid: 'Mid trajectory window',
-  low: 'Low trajectory window',
 };
 
 function MetricTrackRow({ metric, units }: { metric: OptimizerMetric; units: UnitSystem }) {
@@ -63,12 +51,12 @@ function MetricTrackRow({ metric, units }: { metric: OptimizerMetric; units: Uni
     : `${metric.direction === 'high' ? 'above' : 'below'} the optimal window`;
 
   return (
-    <div className="flex flex-col gap-2.5">
-      <div className="flex items-baseline justify-between gap-3">
-        <span className="text-base font-normal tracking-tight text-foreground sm:text-[1.05rem]">
+    <div className="flex flex-col">
+      <div className="flex items-baseline justify-between gap-3 pb-2">
+        <span className="text-base leading-5 font-normal text-foreground">
           {spec.label}
         </span>
-        <span className="text-base font-medium tabular-nums text-foreground sm:text-[1.05rem]">
+        <span className="text-base leading-5 font-normal tabular-nums text-foreground">
           {currentText}
         </span>
       </div>
@@ -85,7 +73,7 @@ function MetricTrackRow({ metric, units }: { metric: OptimizerMetric; units: Uni
         />
       </div>
       <div
-        className="flex justify-between px-0.5 text-xs tabular-nums text-muted-foreground"
+        className="flex justify-between px-0.5 pt-1 text-xs leading-4 tabular-nums text-muted-foreground"
         aria-hidden="true"
       >
         {view.ticks.map((tick, index) => (
@@ -100,30 +88,45 @@ function ScoreColumn({
   label,
   current,
   optimal,
-  unit,
   reached,
+  highlighted,
 }: {
   label: string;
   current: string;
   optimal: string;
-  unit: string;
   reached: boolean;
+  highlighted: boolean;
 }) {
   return (
-    <div className="flex min-w-0 flex-col items-center text-center">
-      <span className="text-sm font-medium text-white/90 sm:text-base">{label}</span>
-      <span className="mt-1.5 text-5xl leading-none font-semibold tracking-[-0.04em] tabular-nums text-white sm:text-6xl">
+    <div className="flex min-w-0 flex-col items-center gap-2 text-center">
+      <span
+        className={cn(
+          'text-base leading-5 font-normal',
+          highlighted ? 'text-white/90' : 'text-foreground',
+        )}
+      >
+        {label}
+      </span>
+      <span
+        className={cn(
+          'text-[48px] leading-none font-normal tracking-[-0.02em] tabular-nums',
+          highlighted ? 'text-white' : 'text-foreground',
+        )}
+      >
         {current}
       </span>
       <span
         className={cn(
-          'mt-3 text-2xl leading-none font-medium tabular-nums text-white/90 sm:mt-4 sm:text-[1.8rem]',
-          !reached && 'text-white/70',
+          'text-[30px] leading-none font-normal tabular-nums',
+          highlighted
+            ? reached
+              ? 'text-white/90'
+              : 'text-white/70'
+            : 'text-muted-foreground',
         )}
       >
         {optimal}
       </span>
-      <span className="mt-1.5 text-sm text-white/80 sm:text-base">{unit}</span>
     </div>
   );
 }
@@ -134,10 +137,9 @@ export function OptimizerPanel({
   units,
   mode,
   onModeChange,
-  onUnitsChange,
-  onOpenSetup,
 }: OptimizerPanelProps) {
   const distUnit = distanceUnit(units);
+  const distanceLabel = units === 'imperial' ? 'yds' : 'm';
   const distance = (metres: number) => format(metres * distanceFactor(units), 0);
 
   const carryGain = (optimizer.optimalCarry - optimizer.currentCarry) * distanceFactor(units);
@@ -150,101 +152,91 @@ export function OptimizerPanel({
   const modes = optimizerModesFor(input.clubType);
 
   const availableGain = Math.max(0, activeGain);
-  const notOptimalStatus =
-    availableGain > 0.5
+  const statusText = optimizer.isOptimal
+    ? 'Optimal'
+    : availableGain > 0.5
       ? `Not Optimal · ${format(availableGain, 0)} ${distUnit} available`
       : 'Not Optimal · delivery outside optimal window';
 
   return (
     <Card
-      className="gap-0 overflow-hidden rounded-none border-0 bg-card py-0 shadow-none"
+      className="min-h-full gap-0 rounded-none border-0 bg-background py-0 shadow-none ring-0"
       aria-label="Ball flight optimizer"
     >
-      <CardHeader className="gap-4 px-4 pt-5 pb-4 sm:px-6 sm:pt-6">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <CardTitle className="text-xs font-medium tracking-[0.16em] text-muted-foreground uppercase">
-            Ball flight optimizer
-          </CardTitle>
-          <div className="flex items-center gap-1.5">
-            <UnitToggle units={units} onUnitsChange={onUnitsChange} />
-            <Button
-              type="button"
-              variant="outline"
-              size="icon-sm"
-              onClick={onOpenSetup}
-              aria-label="Open shot setup"
-              title="Shot setup"
-              className="rounded-full border-white/10 bg-background/40 xl:hidden"
+      <CardContent className="flex flex-col gap-2.5 p-4">
+        <div className="flex items-center">
+          <Select
+            value={mode}
+            onValueChange={(value) => onModeChange(value as OptimizerMode)}
+          >
+            <SelectTrigger
+              size="sm"
+              aria-label="Optimizer target"
+              className="w-[150px] rounded-[10px] border-border bg-[#262626]/30 px-3 text-sm font-normal text-foreground shadow-none"
             >
-              <SlidersHorizontal />
-            </Button>
-          </div>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent
+              position="popper"
+              sideOffset={4}
+              className="rounded-[10px] border border-border"
+            >
+              <SelectGroup>
+                {modes.map((option) => (
+                  <SelectItem key={option} value={option}>
+                    {MODE_LABELS[option]}
+                  </SelectItem>
+                ))}
+              </SelectGroup>
+            </SelectContent>
+          </Select>
         </div>
-        <ToggleGroup
-          type="single"
-          value={mode}
-          onValueChange={(value) => {
-            if (value) onModeChange(value as OptimizerMode);
-          }}
-          variant="outline"
-          size="sm"
-          spacing={1}
-          aria-label="Optimizer target"
-          className="w-full rounded-full bg-muted p-1"
-        >
-          {modes.map((option) => (
-            <ToggleGroupItem
-              key={option}
-              value={option}
-              title={MODE_HINTS[option]}
-              className="h-8 flex-1 rounded-full border-0 bg-transparent px-2 text-xs font-medium text-muted-foreground shadow-none hover:bg-transparent hover:text-foreground data-[state=on]:bg-primary data-[state=on]:text-primary-foreground data-[state=on]:hover:bg-primary data-[state=on]:hover:text-primary-foreground"
-            >
-              {MODE_LABELS[option]}
-            </ToggleGroupItem>
-          ))}
-        </ToggleGroup>
-      </CardHeader>
 
-      <CardContent className="flex flex-col gap-7 px-4 pb-6 sm:px-6 sm:pb-7">
         <div
           className={cn(
-            'relative overflow-hidden rounded-2xl border px-4 py-6 text-white shadow-lg transition-colors duration-300 sm:px-6',
+            'flex flex-col items-center gap-2 rounded-[8px] p-4 text-center transition-colors duration-300',
             optimizer.isOptimal
-              ? 'border-transparent bg-linear-to-b from-brand-from to-brand-to shadow-[0_20px_45px_-24px_rgba(228,92,20,0.9)]'
-              : 'border-white/6 bg-secondary',
+              ? 'bg-linear-to-b from-brand-from to-brand-to text-white shadow-[0_20px_45px_-24px_rgba(228,92,20,0.9)]'
+              : 'bg-secondary',
           )}
         >
           <div
-            className={cn(
-              'grid gap-6',
-              showCarry && showTotal ? 'grid-cols-2' : 'mx-auto max-w-64 grid-cols-1',
-            )}
+            className={
+              showCarry && showTotal
+                ? 'grid w-full grid-cols-2 gap-4'
+                : 'flex w-full justify-center'
+            }
           >
             {showCarry && (
               <ScoreColumn
-                label="Carry Distance"
+                label={`Carry Distance (${distanceLabel})`}
                 current={distance(optimizer.currentCarry)}
                 optimal={distance(optimizer.optimalCarry)}
-                unit={distUnit}
                 reached={optimizer.carryOptimal}
+                highlighted={optimizer.isOptimal}
               />
             )}
             {showTotal && (
               <ScoreColumn
-                label="Total Distance"
+                label={`Total Distance (${distanceLabel})`}
                 current={distance(optimizer.currentTotal)}
                 optimal={distance(optimizer.optimalTotal)}
-                unit={distUnit}
                 reached={optimizer.totalOptimal}
+                highlighted={optimizer.isOptimal}
               />
             )}
           </div>
-          {!optimizer.isOptimal && (
-            <p className="mt-5 text-center text-sm text-white/60">{notOptimalStatus}</p>
-          )}
+          <p
+            className={cn(
+              'text-sm leading-5',
+              optimizer.isOptimal ? 'text-white/75' : 'text-muted-foreground',
+            )}
+          >
+            {statusText}
+          </p>
         </div>
 
-        <div className="flex flex-col gap-6">
+        <div className="flex flex-col gap-4">
           {optimizer.metrics.map((metric) => (
             <MetricTrackRow key={metric.id} metric={metric} units={units} />
           ))}

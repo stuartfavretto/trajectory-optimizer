@@ -1,5 +1,6 @@
-import { useState } from 'react';
-import { ChevronDown, Play, RotateCcw } from 'lucide-react';
+import { useId, useState } from 'react';
+import { ChevronDown } from 'lucide-react';
+import { cn } from 'cn';
 import { CLUB_PRESETS, CLUB_TYPE_LABELS, type ClubPreset } from '../physics/presets';
 import type { ClubType, ShotInput, SurfaceType } from '../physics/types';
 import { C_TO_F, F_TO_C, FT_TO_M, M_TO_FT, MPH_TO_MS, MS_TO_MPH } from '../physics/units';
@@ -10,59 +11,70 @@ import {
   CollapsibleTrigger,
 } from '@/components/ui/collapsible';
 import {
+  Field,
   FieldGroup,
+  FieldLabel,
   FieldLegend,
   FieldSet,
 } from '@/components/ui/field';
+import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import {
   Select,
   SelectContent,
+  SelectGroup,
   SelectItem,
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { Separator } from '@/components/ui/separator';
-import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
+import { SidebarContent, SidebarFooter } from '@/components/ui/sidebar';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { speedUnit, tempUnit, type UnitSystem } from './display';
 import { NumberField } from './NumberField';
+
+export type SettingsTab = 'presets' | 'custom';
 
 interface ShotFormProps {
   input: ShotInput;
   units: UnitSystem;
   presetId: string;
   dirty: boolean;
+  tab: SettingsTab;
   onChange: (patch: Partial<ShotInput>) => void;
   onPreset: (preset: ClubPreset) => void;
+  onTabChange: (tab: SettingsTab) => void;
   onSimulate: () => void;
   onReset: () => void;
 }
 
-const SURFACES: { id: SurfaceType; label: string; hint: string }[] = [
-  { id: 'fairway', label: 'Fairway', hint: 'Normal run-out' },
-  { id: 'green', label: 'Green', hint: 'Soft, quick stop' },
-  { id: 'rough', label: 'Rough', hint: 'Thick, short run' },
+const SURFACES: { id: SurfaceType; label: string }[] = [
+  { id: 'fairway', label: 'Fairway' },
+  { id: 'green', label: 'Green' },
+  { id: 'rough', label: 'Rough' },
 ];
 
 const PA_PER_INHG = 3386.389;
 
 const CLUB_TYPES: ClubType[] = ['driver', 'iron', 'wedge'];
 
-const SECTION_LABEL =
-  'mb-0 text-xs font-medium tracking-[0.16em] text-muted-foreground uppercase data-[variant=label]:text-xs';
-const PILL_ITEM =
-  'h-8 rounded-full border-white/8 bg-background/40 px-3 text-xs text-muted-foreground shadow-none data-[state=on]:border-primary/50 data-[state=on]:bg-primary/15 data-[state=on]:text-primary data-[state=on]:hover:bg-primary/15 data-[state=on]:hover:text-primary';
+const SECTION_LABEL = 'mb-3 text-sm leading-none font-medium text-muted-foreground';
+const TAB_TRIGGER =
+  'h-8 rounded-[10px] text-sm font-medium text-muted-foreground shadow-none hover:text-foreground data-active:bg-card! data-active:text-foreground! data-active:shadow-none!';
+const FIELD_GRID = 'grid grid-cols-2 gap-x-3 gap-y-4';
 
 export function ShotForm({
   input,
   units,
   presetId,
   dirty,
+  tab,
   onChange,
   onPreset,
+  onTabChange,
   onSimulate,
   onReset,
 }: ShotFormProps) {
   const [advancedOpen, setAdvancedOpen] = useState(false);
+  const surfaceId = useId();
   const imperial = units === 'imperial';
   const speedScale = imperial ? MS_TO_MPH : 1;
   const altitudeScale = imperial ? M_TO_FT : 1;
@@ -79,184 +91,211 @@ export function ShotForm({
         onSimulate();
       }}
     >
-      <div className="flex min-h-0 flex-1 flex-col gap-7 overflow-y-auto px-4 py-4 sm:px-5">
-        <FieldSet className="gap-3">
-          <FieldLegend variant="label" className={SECTION_LABEL}>
-            Tour presets
-          </FieldLegend>
-          <ToggleGroup
-            type="single"
-            value={presetId}
-            onValueChange={(value) => {
-              const preset = CLUB_PRESETS.find((entry) => entry.id === value);
-              if (preset) onPreset(preset);
-            }}
-            variant="outline"
-            size="sm"
-            spacing={1}
-            aria-label="Tour presets"
-            className="flex flex-wrap justify-start gap-1.5"
-          >
-            {CLUB_PRESETS.map((preset) => (
-              <ToggleGroupItem
-                key={preset.id}
-                value={preset.id}
-                title={preset.detail}
-                className={PILL_ITEM}
-              >
-                {preset.name}
-              </ToggleGroupItem>
-            ))}
-          </ToggleGroup>
-        </FieldSet>
+      <SidebarContent className="gap-0 overflow-y-auto px-4 pt-4 pb-3">
+        <Tabs
+          value={tab}
+          onValueChange={(value) => onTabChange(value as SettingsTab)}
+          className="gap-4"
+        >
+          <TabsList aria-label="Setup mode" className="flex h-10 w-full rounded-[14px] bg-muted p-1 group-data-horizontal/tabs:h-10">
+            <TabsTrigger value="presets" className={TAB_TRIGGER}>
+              Tour Presets
+            </TabsTrigger>
+            <TabsTrigger value="custom" className={TAB_TRIGGER}>
+              Custom
+            </TabsTrigger>
+          </TabsList>
 
-        <FieldSet className="gap-4">
-          <FieldLegend variant="label" className={SECTION_LABEL}>
-            Club delivery
-          </FieldLegend>
-          <ToggleGroup
-            type="single"
-            value={input.clubType}
-            onValueChange={(value) => {
-              if (value) onChange({ clubType: value as ClubType });
-            }}
-            variant="outline"
-            size="sm"
-            spacing={1}
-            aria-label="Club family"
-            className="w-full rounded-full bg-muted p-1"
-          >
-            {CLUB_TYPES.map((type) => (
-              <ToggleGroupItem
-                key={type}
-                value={type}
-                className="h-8 flex-1 rounded-full border-0 bg-transparent text-xs text-muted-foreground shadow-none data-[state=on]:bg-background data-[state=on]:text-foreground data-[state=on]:shadow-sm"
-              >
-                {CLUB_TYPE_LABELS[type]}
-              </ToggleGroupItem>
-            ))}
-          </ToggleGroup>
-          <FieldGroup className="grid grid-cols-2 items-end gap-3">
-            <NumberField
-              label="Club speed"
-              value={input.clubSpeed * speedScale}
-              onChange={(value) =>
-                onChange({ clubSpeed: imperial ? value * MPH_TO_MS : value })
-              }
-              unit={speedUnit(units)}
-              min={imperial ? 40 : 18}
-              max={imperial ? 150 : 67}
-              step={1}
-            />
-            <NumberField
-              label="Attack angle"
-              value={input.attackAngle}
-              onChange={(value) => onChange({ attackAngle: value })}
-              unit="°"
-              min={-12}
-              max={8}
-              step={0.1}
-            />
-            <NumberField
-              label="Dynamic loft"
-              value={input.dynamicLoft}
-              onChange={(value) => onChange({ dynamicLoft: value })}
-              unit="°"
-              min={0}
-              max={70}
-              step={0.1}
-            />
-            <NumberField
-              label="Club loft"
-              value={input.clubLoft}
-              onChange={(value) => onChange({ clubLoft: value })}
-              unit="°"
-              min={4}
-              max={64}
-              step={0.5}
-            />
-          </FieldGroup>
-        </FieldSet>
+          <TabsContent value="presets" className="outline-none">
+            <RadioGroup
+              value={presetId}
+              onValueChange={(value) => {
+                const preset = CLUB_PRESETS.find((entry) => entry.id === value);
+                if (preset) onPreset(preset);
+              }}
+              aria-label="Tour presets"
+              className="gap-4"
+            >
+              {CLUB_PRESETS.map((preset) => {
+                const id = `preset-${preset.id}`;
+                const checked = presetId === preset.id;
+                return (
+                  <FieldLabel
+                    key={preset.id}
+                    htmlFor={id}
+                    className={cn(
+                      'flex h-[52px] w-full cursor-pointer items-center gap-3 rounded-[10px] border px-4 py-0 text-base font-normal text-foreground transition-colors',
+                      checked
+                        ? 'border-[#f5f5f5]! bg-[#f5f5f5]/10!'
+                        : 'border-border bg-transparent hover:bg-white/[0.03]',
+                    )}
+                  >
+                    <RadioGroupItem
+                      id={id}
+                      value={preset.id}
+                      className="border-[#3a3a3a]! bg-transparent! data-checked:border-[#f5f5f5]! data-checked:bg-[#f5f5f5]! data-checked:text-[#171717]! [&_[data-slot=radio-group-indicator]>span]:bg-card"
+                    />
+                    <span>{preset.name}</span>
+                  </FieldLabel>
+                );
+              })}
+            </RadioGroup>
+          </TabsContent>
 
-        <FieldSet className="gap-4">
-          <FieldLegend variant="label" className={SECTION_LABEL}>
-            Launch conditions
-          </FieldLegend>
-          <FieldGroup className="grid grid-cols-2 items-end gap-3">
-            <NumberField
-              label="Ball speed"
-              value={input.ballSpeed * speedScale}
-              onChange={(value) => onChange({ ballSpeed: imperial ? value * MPH_TO_MS : value })}
-              unit={speedUnit(units)}
-              min={imperial ? 60 : 27}
-              max={imperial ? 220 : 100}
-              step={1}
-              wide
-            />
-            <NumberField
-              label="Launch angle"
-              value={input.launchAngle}
-              onChange={(value) => onChange({ launchAngle: value })}
-              unit="°"
-              min={0}
-              max={45}
-              step={0.1}
-            />
-            <NumberField
-              label="Start direction"
-              value={input.launchDirection}
-              onChange={(value) => onChange({ launchDirection: value })}
-              unit="°"
-              min={-45}
-              max={45}
-              step={0.1}
-            />
-            <NumberField
-              label="Spin rate"
-              value={input.spinRate}
-              onChange={(value) => onChange({ spinRate: value })}
-              unit="rpm"
-              min={0}
-              max={12000}
-              step={1}
-            />
-            <NumberField
-              label="Spin-axis tilt"
-              value={input.spinAxis}
-              onChange={(value) => onChange({ spinAxis: value })}
-              unit="°"
-              min={-30}
-              max={30}
-              step={0.1}
-            />
-          </FieldGroup>
-        </FieldSet>
+          <TabsContent value="custom" className="outline-none">
+            <div className="flex flex-col gap-5">
+              <FieldSet className="gap-0">
+                <FieldLegend variant="label" className={SECTION_LABEL}>
+                  Club family
+                </FieldLegend>
+                <Tabs
+                  value={input.clubType}
+                  onValueChange={(value) => onChange({ clubType: value as ClubType })}
+                >
+                  <TabsList
+                    aria-label="Club family"
+                    className="flex h-10 w-full rounded-[14px] bg-muted p-1 group-data-horizontal/tabs:h-10"
+                  >
+                    {CLUB_TYPES.map((type) => (
+                      <TabsTrigger key={type} value={type} className={TAB_TRIGGER}>
+                        {CLUB_TYPE_LABELS[type]}
+                      </TabsTrigger>
+                    ))}
+                  </TabsList>
+                </Tabs>
+              </FieldSet>
 
-        <Collapsible open={advancedOpen} onOpenChange={setAdvancedOpen}>
+              <FieldSet className="gap-0">
+                <FieldLegend variant="label" className={SECTION_LABEL}>
+                  Club delivery
+                </FieldLegend>
+                <FieldGroup className={FIELD_GRID}>
+                  <NumberField
+                    label="Club speed"
+                    value={input.clubSpeed * speedScale}
+                    onChange={(value) =>
+                      onChange({ clubSpeed: imperial ? value * MPH_TO_MS : value })
+                    }
+                    unit={speedUnit(units)}
+                    min={imperial ? 40 : 18}
+                    max={imperial ? 150 : 67}
+                    step={1}
+                  />
+                  <NumberField
+                    label="Attack angle"
+                    value={input.attackAngle}
+                    onChange={(value) => onChange({ attackAngle: value })}
+                    unit="°"
+                    min={-12}
+                    max={8}
+                    step={0.1}
+                  />
+                  <NumberField
+                    label="Dynamic loft"
+                    value={input.dynamicLoft}
+                    onChange={(value) => onChange({ dynamicLoft: value })}
+                    unit="°"
+                    min={0}
+                    max={70}
+                    step={0.1}
+                  />
+                  <NumberField
+                    label="Club loft"
+                    value={input.clubLoft}
+                    onChange={(value) => onChange({ clubLoft: value })}
+                    unit="°"
+                    min={4}
+                    max={64}
+                    step={0.5}
+                  />
+                </FieldGroup>
+              </FieldSet>
+
+              <FieldSet className="gap-0">
+                <FieldLegend variant="label" className={SECTION_LABEL}>
+                  Launch conditions
+                </FieldLegend>
+                <FieldGroup className={FIELD_GRID}>
+                  <NumberField
+                    label="Ball speed"
+                    value={input.ballSpeed * speedScale}
+                    onChange={(value) =>
+                      onChange({ ballSpeed: imperial ? value * MPH_TO_MS : value })
+                    }
+                    unit={speedUnit(units)}
+                    min={imperial ? 60 : 27}
+                    max={imperial ? 220 : 100}
+                    step={1}
+                  />
+                  <NumberField
+                    label="Launch angle"
+                    value={input.launchAngle}
+                    onChange={(value) => onChange({ launchAngle: value })}
+                    unit="°"
+                    min={0}
+                    max={45}
+                    step={0.1}
+                  />
+                  <NumberField
+                    label="Start direction"
+                    value={input.launchDirection}
+                    onChange={(value) => onChange({ launchDirection: value })}
+                    unit="°"
+                    min={-45}
+                    max={45}
+                    step={0.1}
+                  />
+                  <NumberField
+                    label="Spin rate"
+                    value={input.spinRate}
+                    onChange={(value) => onChange({ spinRate: value })}
+                    unit="rpm"
+                    min={0}
+                    max={12000}
+                    step={1}
+                  />
+                  <NumberField
+                    label="Spin-axis tilt"
+                    value={input.spinAxis}
+                    onChange={(value) => onChange({ spinAxis: value })}
+                    unit="°"
+                    min={-30}
+                    max={30}
+                    step={0.1}
+                  />
+                </FieldGroup>
+              </FieldSet>
+            </div>
+          </TabsContent>
+        </Tabs>
+
+        <Collapsible open={advancedOpen} onOpenChange={setAdvancedOpen} className="mt-2">
           <CollapsibleTrigger asChild>
             <Button
               type="button"
               variant="ghost"
               size="sm"
-              className="w-full justify-between px-0 text-xs font-medium tracking-[0.16em] text-muted-foreground uppercase hover:bg-transparent hover:text-foreground"
+              className="h-10 w-full justify-between rounded-[10px] px-0 text-base font-normal text-muted-foreground hover:bg-transparent hover:text-foreground"
             >
               Advanced
               <ChevronDown
                 data-icon="inline-end"
-                className={advancedOpen ? 'rotate-180 transition-transform' : 'transition-transform'}
+                className={cn('transition-transform', advancedOpen && 'rotate-180')}
               />
             </Button>
           </CollapsibleTrigger>
-          <CollapsibleContent className="flex flex-col gap-7 pt-3">
-            <FieldSet className="gap-4">
+          <CollapsibleContent className="flex flex-col gap-5 pt-3">
+            <FieldSet className="gap-0">
               <FieldLegend variant="label" className={SECTION_LABEL}>
                 Environment
               </FieldLegend>
-              <FieldGroup className="grid grid-cols-2 items-end gap-3">
+              <FieldGroup className={FIELD_GRID}>
                 <NumberField
                   label="Wind speed"
                   value={input.windSpeed * speedScale}
-                  onChange={(value) => onChange({ windSpeed: imperial ? value * MPH_TO_MS : value })}
+                  onChange={(value) =>
+                    onChange({ windSpeed: imperial ? value * MPH_TO_MS : value })
+                  }
                   unit={windUnit}
                   min={0}
                   max={imperial ? 45 : 20}
@@ -274,7 +313,9 @@ export function ShotForm({
                 <NumberField
                   label="Temperature"
                   value={temperature}
-                  onChange={(value) => onChange({ temperature: imperial ? F_TO_C(value) : value })}
+                  onChange={(value) =>
+                    onChange({ temperature: imperial ? F_TO_C(value) : value })
+                  }
                   unit={tempUnit(units)}
                   min={imperial ? 20 : -10}
                   max={imperial ? 115 : 46}
@@ -319,35 +360,43 @@ export function ShotForm({
               </FieldGroup>
             </FieldSet>
 
-            <FieldSet className="gap-3">
-              <FieldLegend variant="label" className={SECTION_LABEL}>
+            <Field className="gap-1.5">
+              <FieldLabel
+                htmlFor={surfaceId}
+                className="text-sm leading-none font-medium text-foreground"
+              >
                 Landing surface
-              </FieldLegend>
+              </FieldLabel>
               <Select
                 value={input.surface}
                 onValueChange={(value) => onChange({ surface: value as SurfaceType })}
               >
                 <SelectTrigger
+                  id={surfaceId}
                   aria-label="Landing surface"
-                  className="h-10 w-full rounded-lg border-white/10 bg-background/40 text-sm text-foreground"
+                  className="h-8 w-full rounded-[10px] border-border bg-[#262626]/30 px-2.5 text-sm text-foreground shadow-none"
                 >
                   <SelectValue>
                     {SURFACES.find((surface) => surface.id === input.surface)?.label}
                   </SelectValue>
                 </SelectTrigger>
-                <SelectContent>
-                  {SURFACES.map((surface) => (
-                    <SelectItem key={surface.id} value={surface.id} textValue={surface.label}>
-                      <span className="flex flex-col">
-                        <span className="font-medium">{surface.label}</span>
-                        <span className="text-xs text-muted-foreground">{surface.hint}</span>
-                      </span>
-                    </SelectItem>
-                  ))}
+                <SelectContent
+                  position="popper"
+                  sideOffset={4}
+                  className="rounded-[10px] border border-border"
+                >
+                  <SelectGroup>
+                    {SURFACES.map((surface) => (
+                      <SelectItem key={surface.id} value={surface.id} textValue={surface.label}>
+                        {surface.label}
+                      </SelectItem>
+                    ))}
+                  </SelectGroup>
                 </SelectContent>
               </Select>
-            </FieldSet>
-            <div className="flex flex-col gap-3">
+            </Field>
+
+            <div className={FIELD_GRID}>
               <NumberField
                 label="Spin decay R₁"
                 value={input.spinDecayR1 * 1e5}
@@ -357,38 +406,33 @@ export function ShotForm({
                 max={4}
                 step={0.1}
               />
-              <p className="text-xs leading-relaxed text-muted-foreground">
-                GA-quad drag/lift coefficients · RK4 at 1 ms · ISA atmosphere with humidity ·
-                Smits &amp; Smith distance-based spin decay. Bounce and roll are
-                semi-empirical.
-              </p>
             </div>
           </CollapsibleContent>
         </Collapsible>
-      </div>
+      </SidebarContent>
 
-      <Separator />
-      <div className="flex flex-col gap-2.5 bg-card px-4 pt-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:px-5">
-        <Button type="submit" size="lg" className="h-11 w-full rounded-xl text-sm font-semibold">
-          <Play data-icon="inline-start" />
-          {dirty ? 'Simulate shot' : 'Re-run simulation'}
+      <SidebarFooter className="h-[88px] shrink-0 justify-center gap-2 px-2 py-2">
+        <Button
+          type="submit"
+          className={cn(
+            'h-8 w-full rounded-[10px] bg-[#fafafa] text-sm font-medium text-[#171717] shadow-none hover:bg-[#fafafa]/90',
+            dirty && 'ring-2 ring-primary/70',
+          )}
+        >
+          Run Simulation
         </Button>
-        {dirty && (
-          <p role="status" className="text-center text-xs text-primary">
-            Inputs changed — run the simulation
-          </p>
-        )}
+        <span role="status" className="sr-only">
+          {dirty ? 'Inputs changed — run the simulation' : ''}
+        </span>
         <Button
           type="button"
           variant="secondary"
-          size="lg"
           onClick={onReset}
-          className="h-11 w-full rounded-xl text-sm font-semibold"
+          className="h-8 w-full rounded-[10px] bg-secondary text-sm font-normal text-secondary-foreground shadow-none hover:bg-[#333335]"
         >
-          <RotateCcw data-icon="inline-start" />
-          Reset to defaults
+          Reset To Defaults
         </Button>
-      </div>
+      </SidebarFooter>
     </form>
   );
 }
